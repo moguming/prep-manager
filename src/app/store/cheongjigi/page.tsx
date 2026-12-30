@@ -4,7 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Check, ArrowLeft } from "lucide-react"
 
-import { cheongjigiSections } from "@/data/cheongjigiItems"
+import { useCatalog } from "@/lib/useCatalog"
 import { supabase } from "@/lib/supabase"
 
 const getKoreaNow = () => {
@@ -17,11 +17,12 @@ const getKoreaNow = () => {
 
 export default function CheongjigiPage() {
   const router = useRouter()
+  const { sections, status } = useCatalog("cheongjigi")
 
   const [checkedItems, setCheckedItems] = useState<string[]>([])
 
   const getSessionKey = () => {
-    const now = new Date()
+    const now = getKoreaNow()
     const hour = now.getHours()
     const date = new Date(now)
 
@@ -48,9 +49,10 @@ export default function CheongjigiPage() {
   const saveData = async () => {
     console.log("checkedItems:", checkedItems)
 
+    if (status !== "ready") return
     const sessionKey = getSessionKey()
 
-    const rows = cheongjigiSections.flatMap((section) =>
+    const rows = sections.flatMap((section) =>
       section.items
         .filter((item) => item.type === "check")
         .map((item) => ({
@@ -95,6 +97,7 @@ export default function CheongjigiPage() {
 
           <button
             onClick={saveData}
+            disabled={status !== "ready"}
             className="
               h-10 px-4 rounded-xl
               bg-black text-white
@@ -105,8 +108,12 @@ export default function CheongjigiPage() {
           </button>
         </div>
 
+        {status === "loading" && <p role="status">목록을 불러오는 중입니다.</p>}
+        {status === "error" && (
+          <p role="alert">목록을 불러오지 못했습니다. <button className="underline" onClick={() => window.location.reload()}>다시 시도</button></p>
+        )}
         <div className="flex flex-col gap-5">
-          {cheongjigiSections.map((section) => (
+          {sections.map((section) => (
             <div key={section.title}>
               <h2 className="mb-2 text-lg font-bold text-stone-700">
                 {section.title}

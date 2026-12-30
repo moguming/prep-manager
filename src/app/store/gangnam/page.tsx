@@ -4,7 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Check, Plus, Minus, ArrowLeft } from "lucide-react"
 
-import { gangnamSections } from "@/data/gangnamItems"
+import { useCatalog } from "@/lib/useCatalog"
 import { supabase } from "@/lib/supabase"
 
 const getKoreaNow = () => {
@@ -17,6 +17,7 @@ const getKoreaNow = () => {
 
 export default function GangnamPage() {
   const router = useRouter()
+  const { sections, status } = useCatalog("gangnam")
 
   const [checkedItems, setCheckedItems] = useState<string[]>([])
   const [quantityItems, setQuantityItems] = useState<Record<string, number>>({})
@@ -45,7 +46,7 @@ export default function GangnamPage() {
 
 
   const getSessionKey = () => {
-    const now = new Date()
+    const now = getKoreaNow()
     const hour = now.getHours()
     const date = new Date(now)
 
@@ -67,9 +68,10 @@ export default function GangnamPage() {
   }
 
   const saveData = async () => {
+    if (status !== "ready") return
     const sessionKey = getSessionKey()
 
-    const rows = gangnamSections.flatMap((section) =>
+    const rows = sections.flatMap((section) =>
       section.items
         .filter((item) => item.type !== "empty")
         .map((item) => {
@@ -133,6 +135,7 @@ export default function GangnamPage() {
 
           <button
             onClick={saveData}
+            disabled={status !== "ready"}
             className="
               h-10 px-4 rounded-xl
               bg-black text-white
@@ -143,9 +146,13 @@ export default function GangnamPage() {
           </button>
         </div>
 
+        {status === "loading" && <p role="status">목록을 불러오는 중입니다.</p>}
+        {status === "error" && (
+          <p role="alert">목록을 불러오지 못했습니다. <button className="underline" onClick={() => window.location.reload()}>다시 시도</button></p>
+        )}
         <div className="flex flex-col gap-5">
 
-          {gangnamSections.map((section) => (
+          {sections.map((section) => (
 
             <div key={section.title}>
 
@@ -155,10 +162,10 @@ export default function GangnamPage() {
 
               <div className="grid grid-cols-5 gap-2">
 
-                {section.items.map((item) => {
+                {section.items.map((item, index) => {
 
                   if (item.type === "empty") {
-                    return <div key={Math.random()} />
+                    return <div key={"empty-" + index} />
                   }
 
                   if (item.type === "check") {

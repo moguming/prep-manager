@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 
 import { supabase } from "@/lib/supabase"
-import { gangnamSections } from "@/data/gangnamItems"
-import { cheongjigiSections } from "@/data/cheongjigiItems"
+import { defaultSections, readCatalog } from "@/lib/catalog"
+import type { Store, Section } from "@/lib/catalog"
 
 const getKoreaNow = () => {
   return new Date(
@@ -44,6 +44,9 @@ export default function HistoryPage() {
   const [groups, setGroups] = useState<DateGroup[]>([])
   const [openDate, setOpenDate] = useState<string>("")
   const [loading, setLoading] = useState(true)
+  const [catalogs, setCatalogs] = useState<Record<Store, Section[]>>({
+    gangnam: defaultSections("gangnam"), cheongjigi: defaultSections("cheongjigi"),
+  })
 
   const getDateFromSessionKey = (sessionKey: string) => {
     return sessionKey.replace("-lunch", "").replace("-dinner", "")
@@ -73,7 +76,7 @@ export default function HistoryPage() {
   }
 
   const mergeItemsBySections = (logs: PrepareLog[], store: string) => {
-    const sections = store === "gangnam" ? gangnamSections : cheongjigiSections
+    const sections = store === "gangnam" ? catalogs.gangnam : catalogs.cheongjigi
 
     const result: string[] = []
 
@@ -104,6 +107,17 @@ export default function HistoryPage() {
       })
     })
 
+    const known = new Set(sections.flatMap(({ items }) => items.flatMap(item => item.type === "empty" ? [] : [item.name])))
+    const extras = new Map<string, { checked: boolean; quantity: number }>()
+    for (const log of logs) {
+      if (known.has(log.item_name)) continue
+      const previous = extras.get(log.item_name) ?? { checked: false, quantity: 0 }
+      extras.set(log.item_name, { checked: previous.checked || log.checked, quantity: previous.quantity + (log.quantity || 0) })
+    }
+    for (const [name, entry] of extras) {
+      if (entry.quantity > 0) result.push(name + entry.quantity)
+      else if (entry.checked) result.push(name)
+    }
     return result
   }
 
@@ -169,6 +183,12 @@ export default function HistoryPage() {
       }))
       .sort((a, b) => b.date.localeCompare(a.date))
 
+    const [gangnam, cheongjigi] = await Promise.all(
+      (["gangnam", "cheongjigi"] as const).map(store =>
+        readCatalog(store).then(result => result.sections).catch(() => defaultSections(store))
+      )
+    )
+    setCatalogs({ gangnam, cheongjigi })
     setGroups(result)
 
     if (result.length > 0) {

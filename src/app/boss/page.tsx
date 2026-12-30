@@ -5,8 +5,7 @@ import { useRouter } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 
 import { supabase } from "@/lib/supabase"
-import { gangnamSections } from "@/data/gangnamItems"
-import { cheongjigiSections } from "@/data/cheongjigiItems"
+import { defaultSections, readCatalog } from "@/lib/catalog"
 
 type PrepareLog = {
   id: number
@@ -141,7 +140,7 @@ export default function BossPage() {
       )[]
     }[]
   ) => {
-    return sections.map((section) => {
+    const results = sections.map((section) => {
       const items = section.items
         .filter((item) => item.type !== "empty")
         .map((item) => {
@@ -170,6 +169,10 @@ export default function BossPage() {
         items,
       }
     })
+    const known = new Set(sections.flatMap(({ items }) => items.flatMap(item => item.type === "empty" ? [] : [item.name])))
+    const other = mergeItems(logs.filter(log => !known.has(log.item_name)))
+    if (other.length) results.push({ title: "기타", items: other })
+    return results
   }
 
   const fetchLogs = async () => {
@@ -208,6 +211,12 @@ export default function BossPage() {
       (log) =>
         log.store === "cheongjigi" &&
         log.session_key === cheongjigiSessionKey
+    )
+
+    const [gangnamSections, cheongjigiSections] = await Promise.all(
+      (["gangnam", "cheongjigi"] as const).map(store =>
+        readCatalog(store).then(result => result.sections).catch(() => defaultSections(store))
+      )
     )
 
     setGangnamResult(makeSectionResult(gangnamLogs, gangnamSections))
@@ -265,6 +274,10 @@ export default function BossPage() {
             </button>
           </div>
         </div>
+
+        <button onClick={() => router.push("/boss/items")} className="mb-4 w-full rounded-xl bg-green-950 px-4 py-3 font-bold text-white">
+          준비물 항목 관리
+        </button>
 
         {loading ? (
           <div className="rounded-2xl bg-white p-5 text-center font-bold">
