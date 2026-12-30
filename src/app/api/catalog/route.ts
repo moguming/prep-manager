@@ -44,11 +44,26 @@ export async function PUT(request: Request) {
     : await table.update({ sections, version: version + 1 })
       .eq("store", store).eq("version", version).select("version").maybeSingle()
 
-  if (result.error?.code === "23505" || (!result.error && !result.data)) {
-    return Response.json({ error: "다른 기기에서 목록을 변경했습니다. 목록을 다시 열어주세요." }, { status: 409 })
+    if (result.error?.code === "23505") {
+    return Response.json(
+      { error: "다른 기기에서 목록을 변경했습니다. 목록을 다시 열어주세요." },
+      { status: 409 }
+    )
   }
+
   if (result.error) {
-    return Response.json({ error: "목록을 저장하지 못했습니다." }, { status: 500 })
+    return Response.json(
+      { error: "목록을 저장하지 못했습니다." },
+      { status: 500 }
+    )
   }
+
+  if (!result.data) {
+    return Response.json(
+      { error: "다른 기기에서 목록을 변경했습니다. 목록을 다시 열어주세요." },
+      { status: 409 }
+    )
+  }
+
   return Response.json({ version: result.data.version })
 }
