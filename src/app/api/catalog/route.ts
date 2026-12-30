@@ -51,19 +51,19 @@ export async function PUT(request: Request) {
     )
   }
 
-  if (result.error) {
-    return Response.json(
-      { error: "목록을 저장하지 못했습니다." },
-      { status: 500 }
-    )
+    if (result.error) {
+      return Response.json(
+        { error: "목록을 저장하지 못했습니다." },
+        { status: 500 }
+      )
+    }
+  
+    if (!result.data) {
+      return Response.json(
+        { error: "다른 기기에서 목록을 변경했습니다. 목록을 다시 열어주세요." },
+        { status: 409 }
+      )
+    }
+  
+    return Response.json({ version: result.data.version })
   }
-
-  if (!result.data) {
-    return Response.json(
-      { error: "다른 기기에서 목록을 변경했습니다. 목록을 다시 열어주세요." },
-      { status: 409 }
-    )
-  }
-
-  return Response.json({ version: result.data.version })
-}
