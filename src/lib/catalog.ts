@@ -4,7 +4,10 @@ import { supabase } from "@/lib/supabase"
 
 export const stores = ["gangnam", "cheongjigi"] as const
 export type Store = (typeof stores)[number]
-export type Item = { type: "check" | "quantity"; name: string } | { type: "empty" }
+export type Item =
+  | { type: "check"; name: string }
+  | { type: "quantity"; name: string }
+  | { type: "empty" }
 export type Section = { title: string; items: Item[] }
 
 export const storeLabels = { gangnam: "강남점", cheongjigi: "청지기" }
